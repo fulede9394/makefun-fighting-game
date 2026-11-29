@@ -156,6 +156,9 @@ async function mirrorTree(source: string, target: string): Promise<void> {
   await cp(source, target, { recursive: true });
 }
 
+// Hand in the entry: mirror game/ and screenshots/ into the output dir and
+// write dossier.json. The output directory itself is never removed — the
+// grader mounts it, so only its contents are cleared.
 async function handIn(): Promise<void> {
   const breaches = await measureEntry();
   if (breaches.length > 0) {
@@ -165,8 +168,12 @@ async function handIn(): Promise<void> {
     console.error(`Entry refused: ${breaches.length} cap breach(es). Fix the files above and run again.`);
     process.exit(1);
   }
-  await rm(destination, { recursive: true, force: true });
+  // The output directory itself is never removed (the grader mounts it);
+  // only its previous contents are cleared.
   await mkdir(destination, { recursive: true });
+  for (const name of await readdir(destination)) {
+    await rm(join(destination, name), { recursive: true, force: true });
+  }
   await mirrorTree(join(repoRoot, 'game'), join(destination, 'game'));
   await mirrorTree(join(repoRoot, 'screenshots'), join(destination, 'screenshots'));
   const dossier = buildDossier(destination, {
